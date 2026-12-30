@@ -1,0 +1,59 @@
+name: audio-center-scan
+on:
+  push:
+    branches: [feature/audio-mvp]
+    paths: ['.github/workflows/audio-center-scan.yml']
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: [self-hosted, macOS, X64, crowdclean-audio-local]
+    timeout-minutes: 15
+    steps:
+      - working-directory: .
+        run: |
+          "$HOME/.crowdclean-private/venv/bin/python" - <<'PY'
+          import numpy as np, subprocess, json, tempfile
+          from pathlib import Path
+          home=Path.home()
+          src=home/'.crowdclean-private/lost-frequencies.mp3'
+          out=Path(tempfile.mkdtemp(prefix='audit6-',dir=home/'Documents/crowdclean-starter/backend/storage/analysis'))
+          p=subprocess.Popen(['ffmpeg','-v','error','-i',str(src),'-ar','16000','-ac','2','-f','f32le','-'],stdout=subprocess.PIPE)
+          rows=[]
+          audio=[]
+          total=0
+          while True:
+              raw=p.stdout.read(16000*8*10)
+              if not raw: break
+              x=np.frombuffer(raw,'<f4').reshape(-1,2)
+              total+=len(x)
+              from scipy.signal import stft,istft
+              from scipy.ndimage import gaussian_filter
+              if len(x)<1024: x=np.pad(x,((0,1024-len(x)),(0,0)))
+              def tf(y):return stft(y,16000,nperseg=1024,noverlap=768)[2]
+              m=tf(x.mean(1))
+              d=tf((x[:,0]-x[:,1])/2)
+              def energy(z):return gaussian_filter(abs(z)**2,(1,1))
+              a=energy(m)
+              mask=(a/(a+6*energy(d)+1e-12))**2
+              mask[:7]=0
+              audio.append(istft(m*mask,16000,nperseg=1024,noverlap=768)[1][:len(x)])
+              x=np.pad(x,((0,-len(x)%8000),(0,0))).reshape(-1,8000,2)
+              def db(y): return 10*np.log10(1e-14+np.mean(y*y,axis=1))
+              rows.extend(np.stack([db(x.mean(2)),db((x[:,:,0]-x[:,:,1])/2),np.abs(x).max((1,2))],1).tolist())
+          assert p.wait()==0 and total>3500*16000
+          print('SET',total/16000,len(rows),np.round(np.percentile(rows,[10,50,90],axis=0),3).tolist(),out.name,flush=True)
+          (out/'levels.json').write_text(json.dumps(rows))
+          import torch
+          torch.set_num_threads(2)
+          try:
+              from silero_vad import load_silero_vad,get_speech_timestamps
+              model=load_silero_vad()
+          except ImportError:
+              print('SET missing silero',list((home/'.cache/torch/hub').glob('*silero*')))
+              raise
+          events=get_speech_timestamps(torch.from_numpy(np.concatenate(audio)),model,sampling_rate=16000,threshold=.12,min_speech_duration_ms=300,min_silence_duration_ms=900)
+          times=[[round(e[k]/16000,2) for k in ('start','end')] for e in events]
+          (out/'speech.json').write_text(json.dumps(times))
+          print('VOICE',len(times),json.dumps(times))
+          PY
