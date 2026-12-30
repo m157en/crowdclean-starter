@@ -1,0 +1,54 @@
+name: Audit v5 edits
+on:
+  push:
+    branches: [feature/audio-mvp]
+    paths: ['.github/workflows/audio-audit-v5.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: [self-hosted, macOS, X64, crowdclean-audio-local]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - working-directory: backend
+        run: |
+          "$HOME/.crowdclean-private/venv/bin/python" - <<'PY'
+          from pathlib import Path
+          import numpy as np
+          import soundfile as sf
+          from scipy.signal import butter,sosfiltfilt,correlate
+          from app.audio_stems_v3 import TARGETS
+          root=Path.home()/"Documents/crowdclean-starter/backend/storage/analysis/repeats-v5"
+          def bass(x):
+              return sosfiltfilt(butter(4,[35,125],fs=44100,btype='bandpass',output='sos'),x,axis=0)
+          def level(x):
+              return 10*np.log10(1e-12+np.mean(x*x))
+          def pulse(x):
+              env=np.sqrt(np.mean(x[:len(x)//147*147].reshape(-1,147,2)**2,axis=(1,2)))
+              z=np.maximum(0,env[4:]-env[:-4])
+              return z-z.mean()
+          for name in TARGETS:
+              x,s=sf.read(root/f'{name}-original.wav')
+              assert s==44100
+              b=bass(x)
+              a=pulse(b)
+              ac=correlate(a,a)[len(a)-1:]/(a@a+1e-12)
+              p=120+np.argmax(ac[120:181])
+              print("AUDIT",name,"bass period ms, strength",round(p*1000/300),round(ac[p],3))
+              for k in (1,2):
+                  y,_=sf.read(root/f'{name}-repeat-{k}.wav')
+                  c=bass(y)
+                  mid=slice(3*s,-3*s)
+                  u,v=pulse(b[mid]),pulse(c[mid])
+                  m=len(u)-1
+                  h=p//2
+                  r=correlate(v,u)[m-h:m+h+1]/(np.linalg.norm(u)*np.linalg.norm(v)+1e-12)
+                  print("AUDIT",k,"lag ms, corr, zero, total dB, bass dB",round((r.argmax()-h)*1000/300),*[round(j,2) for j in (r.max(),r[h],level(y[mid])-level(x[mid]),level(c[mid])-level(b[mid]))])
+                  for edge in (3*s,len(x)-3*s):
+                      left=slice(edge-s//2,edge)
+                      right=slice(edge,edge+s//2)
+                      print("AUDIT","edge original/new dB then bass",*[round(level(t[right])-level(t[left]),2) for t in (x,y,b,c)])
+          PY
