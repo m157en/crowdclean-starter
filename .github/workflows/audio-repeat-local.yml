@@ -1,0 +1,17 @@
+name: Private repeat previews
+on:
+  push:
+    branches: [feature/audio-mvp]
+    paths: ['.github/workflows/audio-repeat-local.yml']
+permissions:
+  contents: read
+jobs:
+  repeat:
+    runs-on: [self-hosted, macOS, X64, crowdclean-audio-local]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - working-directory: backend
+        run: '"$HOME/.crowdclean-private/venv/bin/python" -m app.audio_repeat_preview'
