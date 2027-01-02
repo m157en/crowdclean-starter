@@ -1,0 +1,25 @@
+name: Private DJ speech check
+on:
+  push:
+    branches: [feature/audio-mvp]
+    paths: ['.github/workflows/dj-check.yml','backend/scripts/dj_check.py']
+permissions:
+  contents: read
+jobs:
+  audit:
+    timeout-minutes: 50
+    runs-on: [self-hosted, macOS, X64, crowdclean-audio-local]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install local recognizer
+        run: |
+          set -eu
+          PY="$HOME/.crowdclean-private/venv/bin/python"
+          DIR="$HOME/.crowdclean-private/qa-$GITHUB_RUN_ID"
+          "$PY" -m pip install --target "$DIR" --no-deps openai-whisper==20250625
+          "$PY" -m pip install --only-binary=:all: --target "$DIR" 'numpy==1.26.4' 'numba==0.60.0' 'tiktoken==0.8.0' more-itertools
+          echo "PYTHONPATH=$DIR" >> "$GITHUB_ENV"
+      - name: Screen both pilots and full mix
+        run: '"$HOME/.crowdclean-private/venv/bin/python" -u backend/scripts/dj_check.py'
