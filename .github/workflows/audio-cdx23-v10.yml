@@ -1,0 +1,20 @@
+name: Private CDX23 v10
+on:
+  push:
+    branches: [feature/audio-mvp]
+    paths: ['.github/workflows/audio-cdx23-v10.yml']
+permissions:
+  contents: read
+jobs:
+  audio-cdx23:
+    timeout-minutes: 30
+    runs-on: [self-hosted, macOS, X64, crowdclean-audio-local]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Separate dialog and validate private WAVs
+        run: |
+          "$HOME/.crowdclean-private/venv/bin/python" -u backend/scripts/cdx23_v10.py
+          cd "$HOME/Documents/crowdclean-starter/backend/storage/analysis"
+          ls -td cdx23-v10-*/listen.html | head -1
