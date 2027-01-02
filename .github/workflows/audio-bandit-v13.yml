@@ -1,0 +1,17 @@
+name: Private Bandit v13
+on:
+  push:
+    branches: [feature/audio-mvp]
+    paths: ['.github/workflows/audio-bandit-v13.yml','backend/scripts/bandit_v13.py']
+permissions:
+  contents: read
+jobs:
+  bandit:
+    timeout-minutes: 25
+    runs-on: [self-hosted, macOS, X64, crowdclean-audio-local]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compare V12 and V13
+        run: '"$HOME/.crowdclean-private/venv/bin/python" -u backend/scripts/bandit_v13.py'
