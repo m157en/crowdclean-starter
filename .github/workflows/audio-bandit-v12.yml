@@ -1,0 +1,25 @@
+name: Private Bandit v12
+on:
+  push:
+    branches: [feature/audio-mvp]
+    paths: ['.github/workflows/audio-bandit-v12.yml','backend/scripts/bandit_v12.py']
+permissions:
+  contents: read
+jobs:
+  bandit:
+    timeout-minutes: 25
+    runs-on: [self-hosted, macOS, X64, crowdclean-audio-local]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Isolated CPU runtime
+        run: |
+          set -eu
+          PY="$HOME/.crowdclean-private/venv/bin/python"
+          DIR="$RUNNER_TEMP/ort-$GITHUB_RUN_ID"
+          "$PY" -V
+          "$PY" -m pip install --only-binary=:all: --target "$DIR" 'onnxruntime>=1.17,<1.21' 'numpy==1.26.4' 'sympy==1.13.1'
+          echo "PYTHONPATH=$DIR" >> "$GITHUB_ENV"
+      - name: Compare original, V11 B and Bandit
+        run: '"$HOME/.crowdclean-private/venv/bin/python" -u backend/scripts/bandit_v12.py'
