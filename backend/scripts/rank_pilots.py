@@ -20,7 +20,7 @@ def check(model,x,key):
 
 
 def bands(x,lo,hi):
-    return signal.sosfiltfilt(signal.butter(4,[lo,hi],fs=SR,output='sos'),x,axis=0)
+    return signal.sosfiltfilt(signal.butter(4,[lo,hi],btype="bandpass",fs=SR,output='sos'),x,axis=0)
 
 
 def power(x):
