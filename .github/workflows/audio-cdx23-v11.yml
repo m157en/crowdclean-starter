@@ -1,0 +1,16 @@
+name: Private CDX23 v11
+on:
+  push:
+    branches: [feature/audio-mvp]
+    paths: ['.github/workflows/audio-cdx23-v11.yml']
+permissions:
+  contents: read
+jobs:
+  audio-cdx23-v11:
+    timeout-minutes: 30
+    runs-on: [self-hosted, macOS, X64, crowdclean-audio-local]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: '"$HOME/.crowdclean-private/venv/bin/python" -u backend/scripts/cdx23_v11.py'
