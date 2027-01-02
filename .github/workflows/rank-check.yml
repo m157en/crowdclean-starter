@@ -1,0 +1,19 @@
+name: rank-check
+on:
+  push:
+    branches: [feature/audio-mvp]
+    paths: ['.github/workflows/rank-check.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    timeout-minutes: 50
+    runs-on: [self-hosted, macOS, X64, crowdclean-audio-local]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Local quality checks
+        run: |
+          export PYTHONPATH="$HOME/.crowdclean-private/qa-53276008393"
+          "$HOME/.crowdclean-private/venv/bin/python" -u backend/scripts/rank_pilots.py
